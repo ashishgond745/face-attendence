@@ -1,0 +1,5 @@
+Django>=4.2
+opencv-python
+face-recognition
+numpy
+git+https://github.com/ageitgey/face_recognition_models

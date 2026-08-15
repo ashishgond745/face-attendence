@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Face Recognition Attendance</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, sans-serif;
+            background: #0f0f1e;
+            color: #e0e0e0;
+            min-height: 100vh;
+            padding: 20px;
+        }
+        h1 {
+            text-align: center;
+            margin-bottom: 8px;
+            color: #00d9ff;
+            font-size: 26px;
+        }
+        .subtitle {
+            text-align: center;
+            color: #888;
+            margin-bottom: 24px;
+            font-size: 14px;
+        }
+        .container {
+            display: flex;
+            gap: 20px;
+            max-width: 1200px;
+            margin: 0 auto;
+            flex-wrap: wrap;
+        }
+        .panel {
+            background: #1a1a2e;
+            border-radius: 12px;
+            padding: 18px;
+            border: 1px solid #2a2a4a;
+        }
+        .video-panel { flex: 1.4; min-width: 400px; }
+        .attendance-panel { flex: 1; min-width: 300px; }
+        .video-wrapper {
+            width: 100%;
+            background: #000;
+            border-radius: 8px;
+            overflow: hidden;
+            aspect-ratio: 4 / 3;
+        }
+        .video-wrapper img {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            display: block;
+        }
+        .controls {
+            display: flex;
+            gap: 10px;
+            margin-top: 14px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+        button {
+            padding: 10px 22px;
+            border: none;
+            border-radius: 6px;
+            font-size: 14px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: opacity 0.2s, transform 0.1s;
+        }
+        button:hover:not(:disabled) { opacity: 0.85; }
+        button:active:not(:disabled) { transform: scale(0.97); }
+        button:disabled { opacity: 0.4; cursor: not-allowed; }
+        .btn-start { background: #2ecc71; color: #0f0f1e; }
+        .btn-stop  { background: #e74c3c; color: #fff; }
+        .btn-download { background: #3498db; color: #fff; }
+        .status-bar {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            margin-top: 12px;
+            font-size: 13px;
+            color: #aaa;
+        }
+        .dot {
+            width: 10px; height: 10px;
+            border-radius: 50%;
+        }
+        .dot.live { background: #2ecc71; animation: pulse 1.5s infinite; }
+        .dot.offline { background: #555; }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.3; }
+        }
+        .panel h2 {
+            color: #00d9ff;
+            font-size: 17px;
+            margin-bottom: 12px;
+        }
+        .count-text {
+            font-size: 13px;
+            color: #888;
+            margin-bottom: 10px;
+        }
+        table { width: 100%; border-collapse: collapse; }
+        th, td {
+            padding: 9px 8px;
+            text-align: left;
+            border-bottom: 1px solid #2a2a4a;
+            font-size: 14px;
+        }
+        th {
+            color: #00d9ff;
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        .empty-msg {
+            text-align: center;
+            color: #555;
+            padding: 24px 0;
+        }
+    </style>
+</head>
+<body>
+    <h1>Face Recognition Attendance System</h1>
+    <p class="subtitle">{{ known_count }} student(s) registered</p>
+
+    <div class="container">
+        <div class="panel video-panel">
+            <div class="video-wrapper">
+                <img src="{% url 'video_feed' %}" alt="Live Feed">
+            </div>
+            <div class="controls">
+                <label for="cameraSelect" style="align-self:center">Camera:</label>
+                <select id="cameraSelect" style="padding:8px;border-radius:6px">
+                    <option value="0">Default (0)</option>
+                    <option value="1">Camera 1</option>
+                    <option value="2">Camera 2</option>
+                    <option value="custom">Custom URL...</option>
+                </select>
+                <input id="cameraUrl" type="text" placeholder="rtsp:// or http:// or device index" style="display:none;padding:8px;border-radius:6px;width:260px" />
+                <button onclick="detectCameras()" style="background:#f39c12;color:#fff">Detect</button>
+                <button class="btn-start" id="btnStart"
+                    onclick="startSession()">Start Session</button>
+                <button class="btn-stop" id="btnStop"
+                        onclick="stopSession()" disabled>Stop Session</button>
+            </div>
+            <div class="status-bar" id="statusBar">
+                <span class="dot offline" id="statusDot"></span>
+                <span id="statusText">Session inactive</span>
+            </div>
+        </div>
+
+        <div class="panel attendance-panel">
+            <h2>Attendance Records</h2>
+            <div style="margin-bottom:12px">
+                <h3 style="color:#00d9ff;font-size:14px;margin-bottom:8px">Upload Student Photo</h3>
+                <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+                    <input id="uploadName" placeholder="Student name" style="padding:8px;border-radius:6px" />
+                    <input id="uploadCourse" placeholder="Course (optional)" style="padding:8px;border-radius:6px" />
+                    <input id="uploadPhoto" type="file" accept="image/*" />
+                    <button onclick="uploadFace()" style="background:#2d9cdb;color:#fff;padding:8px 12px;border-radius:6px">Upload</button>
+                </div>
+                <div id="uploadMsg" style="color:#9bd; margin-top:6px"></div>
+            </div>
+            <div class="count-text" id="countText">0 students marked</div>
+            <table>
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>Name</th>
+                        <th>Time</th>
+                    </tr>
+                </thead>
+                <tbody id="attendanceBody">
+                    <tr><td colspan="3" class="empty-msg">No records yet</td></tr>
+                </tbody>
+            </table>
+            <div class="controls">
+                <button class="btn-download" id="btnDownload"
+                        onclick="downloadCSV()" disabled>Download CSV</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let pollInterval = null;
+
+        function updateUI(running, count) {
+            const dot = document.getElementById('statusDot');
+            const text = document.getElementById('statusText');
+            const btnStart = document.getElementById('btnStart');
+            const btnStop = document.getElementById('btnStop');
+            const btnDownload = document.getElementById('btnDownload');
+
+            if (running) {
+                dot.className = 'dot live';
+                text.textContent = 'Session active';
+                btnStart.disabled = true;
+                btnStop.disabled = false;
+            } else {
+                dot.className = 'dot offline';
+                text.textContent = 'Session inactive';
+                btnStart.disabled = false;
+                btnStop.disabled = true;
+            }
+            btnDownload.disabled = count === 0;
+        }
+
+        async function uploadFace() {
+            const name = document.getElementById('uploadName').value.trim();
+            const course = document.getElementById('uploadCourse').value.trim();
+            const photo = document.getElementById('uploadPhoto').files[0];
+            const msg = document.getElementById('uploadMsg');
+            msg.textContent = '';
+            if (!name || !photo) {
+                msg.textContent = 'Name and photo are required.';
+                return;
+            }
+            const fd = new FormData();
+            fd.append('name', name);
+            if (course) fd.append('course', course);
+            fd.append('photo', photo);
+
+            try {
+                const resp = await fetch('{% url "upload_face" %}', {
+                    method: 'POST',
+                    body: fd
+                });
+                const data = await resp.json();
+                if (data.success) {
+                    msg.textContent = 'Uploaded: ' + data.message;
+                    // update known count by reloading status
+                    const st = await fetch('{% url "status" %}');
+                    const d = await st.json();
+                    document.querySelector('.subtitle').textContent = d.known_count + ' student(s) registered';
+                } else {
+                    msg.textContent = 'Error: ' + (data.message || 'upload failed');
+                    if (data.trace) {
+                        // show first part of trace for debugging
+                        const excerpt = data.trace.substring(0, 1000);
+                        const pre = document.createElement('pre');
+                        pre.style.color = '#f88';
+                        pre.style.whiteSpace = 'pre-wrap';
+                        pre.textContent = excerpt;
+                        msg.appendChild(pre);
+                    }
+                }
+            } catch (e) {
+                msg.textContent = 'Upload error: ' + e.message;
+            }
+        }
+
+        async function startSession() {
+            try {
+                const select = document.getElementById('cameraSelect');
+                let source = select.value;
+                if (source === 'custom') {
+                    source = document.getElementById('cameraUrl').value.trim();
+                }
+
+                const resp = await fetch("{% url 'start_session' %}", {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ source: source })
+                });
+                const data = await resp.json();
+                if (data.success) {
+                    updateUI(true, 0);
+                    startPolling();
+                } else {
+                    alert(data.message || 'Could not start session');
+                }
+            } catch (e) {
+                alert('Error: ' + e.message);
+            }
+        }
+
+        async function stopSession() {
+            try {
+                await fetch("{% url 'stop_session' %}", {method: 'POST'});
+                updateUI(false, 0);
+                stopPolling();
+                await fetchAttendance();
+            } catch (e) {
+                alert('Error: ' + e.message);
+            }
+        }
+
+        async function fetchAttendance() {
+            try {
+                const resp = await fetch("{% url 'attendance_list' %}");
+                const data = await resp.json();
+                const tbody = document.getElementById('attendanceBody');
+
+                document.getElementById('countText').textContent =
+                    data.count + ' student(s) marked';
+
+                if (data.records.length === 0) {
+                    tbody.innerHTML =
+                        '<tr><td colspan="3" class="empty-msg">No records yet</td></tr>';
+                } else {
+                    tbody.innerHTML = data.records.map(function(r, i) {
+                        return '<tr><td>' + (i + 1) +
+                               '</td><td>' + r.name +
+                               '</td><td>' + r.time + '</td></tr>';
+                    }).join('');
+                }
+                updateUI(data.running, data.count);
+            } catch (e) {
+                console.error('Fetch error:', e);
+            }
+        }
+
+        function downloadCSV() {
+            window.location.href = "{% url 'download_csv' %}";
+        }
+
+        function startPolling() {
+            if (pollInterval) clearInterval(pollInterval);
+            pollInterval = setInterval(fetchAttendance, 2000);
+        }
+
+        function stopPolling() {
+            if (pollInterval) {
+                clearInterval(pollInterval);
+                pollInterval = null;
+            }
+        }
+
+        // Check status on page load
+        (async function() {
+            try {
+                const resp = await fetch("{% url 'status' %}");
+                const data = await resp.json();
+                updateUI(data.running, data.marked_count);
+                if (data.running) startPolling();
+                if (data.marked_count > 0) await fetchAttendance();
+            } catch (e) {
+                console.error('Status check failed:', e);
+            }
+        })();
+
+        document.getElementById('cameraSelect').addEventListener('change', function(e) {
+            const val = e.target.value;
+            const urlInput = document.getElementById('cameraUrl');
+            if (val === 'custom') {
+                urlInput.style.display = 'inline-block';
+            } else {
+                urlInput.style.display = 'none';
+            }
+        });
+
+        async function detectCameras() {
+            // Try probing a few common device indices on the server.
+            // This is a best-effort probe and may take a second.
+            const select = document.getElementById('cameraSelect');
+            select.innerHTML = '<option value="0">Default (0)</option>';
+            for (let i = 0; i < 5; i++) {
+                try {
+                    const resp = await fetch(`/probe-camera/?index=${i}`);
+                    const data = await resp.json();
+                    if (data.available) {
+                        const opt = document.createElement('option');
+                        opt.value = String(i);
+                        opt.textContent = `Device ${i}`;
+                        select.appendChild(opt);
+                    }
+                } catch (e) {
+                    console.error('Probe failed', e);
+                }
+            }
+            const custom = document.createElement('option');
+            custom.value = 'custom';
+            custom.textContent = 'Custom URL...';
+            select.appendChild(custom);
+            alert('Probe complete (server-side). Choose device or Custom URL.');
+        }
+
+    </script>
+</body>
+</html>

@@ -1,0 +1,25 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env/
+
+# Django
+db.sqlite3
+encodings.pickle
+attendance_logs/
+*.log
+.env
+
+# Virtual environments
+venv/
+ENV/
+
+# IDEs
+.vscode/
+*.swp
+
+# OS files
+*.DS_Store
